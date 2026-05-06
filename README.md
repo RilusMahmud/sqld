@@ -74,6 +74,37 @@ Note: most terminals can't send a distinct `ctrl+enter`; sqld uses
 unless you pass `--read-only=false`. The check is a regex; safe `SET`
 variables (memory_limit, threads, etc.) are whitelisted.
 
+## Releasing
+
+Releases are produced by [GoReleaser](https://goreleaser.com) and published
+to the GitHub [Releases page](https://github.com/RilusMahmud/sqld/releases).
+Each release ships archives for `linux/amd64`, `linux/arm64`, `darwin/amd64`,
+`darwin/arm64` plus a `checksums.txt` (SHA-256).
+
+Two ways to cut a release:
+
+- **Tag push (canonical):**
+
+  ```sh
+  git tag -a v0.1.0 -m "v0.1.0"
+  git push origin v0.1.0
+  ```
+
+  The `release` workflow runs goreleaser and creates the GitHub release.
+
+- **Manual dispatch:** GitHub → Actions → "release" → "Run workflow" →
+  enter a tag (must match `v<major>.<minor>.<patch>[-suffix]`). The
+  workflow creates and pushes the tag inline, then runs goreleaser in
+  the same job.
+
+Test the goreleaser config locally without publishing:
+
+```sh
+goreleaser check
+goreleaser release --snapshot --clean --skip=publish
+ls dist/
+```
+
 ## License
 
-MIT (add LICENSE before publishing).
+MIT — see [LICENSE](./LICENSE).
