@@ -1,0 +1,98 @@
+# goreleaser v2 configuration for sqld.
+# Schema: https://goreleaser.com/customization/
+# Verify locally:  goreleaser check
+# Snapshot test:   goreleaser release --snapshot --clean --skip=publish
+
+version: 2
+
+project_name: sqld
+
+before:
+  hooks:
+    - go mod tidy
+    - go vet ./...
+
+builds:
+  - id: sqld
+    main: ./cmd/sqld
+    binary: sqld
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    # Inject build metadata into cmd/sqld/main.go's `version` var.
+    ldflags:
+      - -s -w
+      - -X main.version={{.Version}}
+      - -X main.commit={{.Commit}}
+      - -X main.date={{.CommitDate}}
+    mod_timestamp: "{{ .CommitTimestamp }}"
+    goos:
+      - linux
+      - darwin
+    goarch:
+      - amd64
+      - arm64
+
+archives:
+  - id: default
+    formats:
+      - tar.gz
+    # Example: sqld_0.1.0_darwin_arm64.tar.gz
+    name_template: >-
+      {{ .ProjectName }}_
+      {{- .Version }}_
+      {{- .Os }}_
+      {{- .Arch }}
+    files:
+      - LICENSE
+      - README.md
+      - SPEC.md
+
+checksum:
+  name_template: "checksums.txt"
+  algorithm: sha256
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-snapshot-{{ .ShortCommit }}"
+
+changelog:
+  sort: asc
+  use: github
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^chore:"
+      - "^ci:"
+      - "Merge pull request"
+      - "Merge branch"
+  groups:
+    - title: Features
+      regexp: '^.*?feat(\([[:word:]]+\))??!?:.+$'
+      order: 0
+    - title: Bug fixes
+      regexp: '^.*?fix(\([[:word:]]+\))??!?:.+$'
+      order: 1
+    - title: Other
+      order: 999
+
+release:
+  github:
+    owner: RilusMahmud
+    name: sqld
+  draft: false
+  prerelease: auto
+  mode: append
+  header: |
+    ## sqld {{ .Tag }}
+
+    A local SQL playground for a folder of data files. Pure Go binary;
+    requires the `duckdb` CLI on PATH at runtime.
+  footer: |
+    **Install:** download the archive for your platform, extract, and put
+    `sqld` on your PATH. Verify with `sqld --version`.
+
+    See [SPEC.md](https://github.com/RilusMahmud/sqld/blob/main/SPEC.md)
+    for design notes and the [README](https://github.com/RilusMahmud/sqld#readme)
+    for usage.
