@@ -1,0 +1,78 @@
+# Release workflow.
+#
+# Two triggers:
+#   1. Tag push (v*) — the canonical path. `git tag v0.1.0 && git push --tags`.
+#   2. Manual dispatch — Actions UI -> "Run workflow" -> enter a tag.
+#      The job creates+pushes the tag *inline* and then runs goreleaser
+#      in the same job. Why not just push the tag and let trigger #1
+#      fire? The default GITHUB_TOKEN is blocked from re-triggering
+#      workflows (loop protection), so chaining silently does nothing.
+
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to create (e.g. v0.1.0). Must match v<major>.<minor>.<patch>[-suffix]."
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  goreleaser:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate manual tag input
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]]; then
+            echo "::error::Invalid tag '$TAG'. Expected v<major>.<minor>.<patch>[-suffix]." >&2
+            exit 1
+          fi
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # goreleaser needs full history for changelog generation.
+          fetch-depth: 0
+
+      - name: Configure git identity (for tag creation on dispatch)
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Create and push tag (manual dispatch only)
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+            echo "Tag $TAG already exists; goreleaser will use it as-is."
+          else
+            git tag -a "$TAG" -m "Release $TAG"
+            git push origin "$TAG"
+          fi
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: true
+
+      - name: Run GoReleaser
+        uses: goreleaser/goreleaser-action@v7
+        with:
+          distribution: goreleaser
+          version: "~> v2"
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
