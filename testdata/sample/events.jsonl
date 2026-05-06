@@ -1,0 +1,4 @@
+{"ts": "2024-05-01T00:00:00Z", "level": "info", "msg": "service started"}
+{"ts": "2024-05-01T00:01:23Z", "level": "warn", "msg": "slow query"}
+{"ts": "2024-05-01T00:02:45Z", "level": "error", "msg": "db timeout"}
+{"ts": "2024-05-01T00:03:10Z", "level": "info", "msg": "recovered"}
